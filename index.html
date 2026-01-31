@@ -1,0 +1,201 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+<title>ACİL – 90 Saniye Kilidi</title>
+
+<style>
+*{box-sizing:border-box;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif}
+body{
+  margin:0;height:100vh;background:#0b0b0b;color:#fff;
+  display:flex;align-items:center;justify-content:center;
+}
+.app{width:100%;max-width:420px;padding:16px;text-align:center}
+h1{margin:6px 0 4px;font-size:22px}
+p{opacity:.8;margin:0 0 10px}
+button{
+  width:100%;padding:14px;border:none;border-radius:12px;
+  font-size:16px;font-weight:700;cursor:pointer;margin:6px 0
+}
+.primary{background:#ff3b3b;color:#fff}
+.secondary{background:#2e7dff;color:#fff}
+.lock{background:#444;color:#bbb}
+
+.panel{
+  border-radius:16px;background:#111;padding:12px;margin:10px 0
+}
+
+/* 90s circle */
+.circle{
+  width:200px;height:200px;border-radius:50%;
+  border:6px solid #333;margin:10px auto;
+  display:flex;align-items:center;justify-content:center
+}
+.circle.active{border-color:#ff3b3b;animation:pulse 1s infinite}
+@keyframes pulse{
+  0%{box-shadow:0 0 0 0 rgba(255,59,59,.6)}
+  70%{box-shadow:0 0 0 22px rgba(255,59,59,0)}
+  100%{box-shadow:0 0 0 0 rgba(255,59,59,0)}
+}
+.timer{font-size:56px;font-weight:800}
+
+/* focus game */
+#focusGame{position:relative;height:220px;border-radius:14px;background:#0f0f0f;overflow:hidden}
+.target{
+  position:absolute;width:46px;height:46px;border-radius:50%;
+  background:#ff3b3b
+}
+
+/* math lock */
+.math{font-size:20px}
+input{
+  width:100%;padding:12px;border-radius:10px;border:none;
+  font-size:18px;text-align:center
+}
+
+.success{color:#4caf50;font-weight:700;display:none}
+.stats{display:flex;justify-content:space-between;opacity:.8;font-size:13px}
+</style>
+</head>
+
+<body>
+<div class="app">
+  <h1>ACİL MOD</h1>
+  <p>Önce dikkat kilidi → sonra 90 saniye. Çıkış yok.</p>
+
+  <div class="stats">
+    <div>Yenilen İstek: <b id="wins">0</b></div>
+    <div>Bugün: <b id="today">0</b></div>
+  </div>
+
+  <!-- DİKKAT KİLİDİ -->
+  <div class="panel" id="lockPanel">
+    <button class="secondary" id="lockBtn">⚡ DİKKATİ KİLİTLE (60 sn)</button>
+
+    <div id="focusGame" style="display:none"></div>
+
+    <div class="math" id="mathBox" style="display:none">
+      <div id="mathQ"></div>
+      <input id="mathA" placeholder="cevabı yaz">
+    </div>
+  </div>
+
+  <!-- 90 SANİYE -->
+  <div class="panel">
+    <div class="circle" id="circle">
+      <div class="timer" id="timer">90</div>
+    </div>
+    <button class="primary lock" id="start90" disabled>90 SANİYE BAŞLAT</button>
+    <div class="success" id="ok">Kazandın. İstek söndü.</div>
+  </div>
+</div>
+
+<script>
+/* --- STATE --- */
+let wins = +localStorage.getItem("wins") || 0;
+let today = +localStorage.getItem("today") || 0;
+document.getElementById("wins").textContent = wins;
+document.getElementById("today").textContent = today;
+
+/* --- VIBRATION/SOUND --- */
+function buzz(ms=100){ if(navigator.vibrate) navigator.vibrate(ms); }
+const beep = () => {
+  const a = new AudioContext();
+  const o = a.createOscillator(); const g = a.createGain();
+  o.connect(g); g.connect(a.destination);
+  o.frequency.value = 880; o.start();
+  g.gain.exponentialRampToValueAtTime(0.0001, a.currentTime + 0.15);
+};
+
+/* --- DİKKAT KİLİDİ (60 sn) --- */
+const lockBtn = document.getElementById("lockBtn");
+const focusGame = document.getElementById("focusGame");
+const mathBox = document.getElementById("mathBox");
+const mathQ = document.getElementById("mathQ");
+const mathA = document.getElementById("mathA");
+const start90 = document.getElementById("start90");
+
+let lockTime = 60, lockInterval, targetClicks = 0, a1=0,b1=0;
+
+lockBtn.onclick = () => {
+  lockBtn.disabled = true; start90.disabled = true;
+  focusGame.style.display = "block"; mathBox.style.display = "none";
+  targetClicks = 0; lockTime = 60; buzz(200);
+
+  spawn();
+  lockInterval = setInterval(()=>{
+    lockTime--;
+    if(lockTime % 5 === 0) buzz(50);
+    if(lockTime<=0){
+      clearInterval(lockInterval);
+      focusGame.style.display="none";
+      startMath();
+    }
+  },1000);
+};
+
+function spawn(){
+  focusGame.innerHTML="";
+  const t=document.createElement("div"); t.className="target";
+  t.style.left=Math.random()*(focusGame.clientWidth-46)+"px";
+  t.style.top=Math.random()*(focusGame.clientHeight-46)+"px";
+  t.onclick=()=>{ targetClicks++; spawn(); };
+  focusGame.appendChild(t);
+}
+
+/* --- MATH KİLİDİ (hata = +10 sn ceza) --- */
+function startMath(){
+  mathBox.style.display="block";
+  newQ();
+}
+function newQ(){
+  a1 = Math.floor(Math.random()*9)+1;
+  b1 = Math.floor(Math.random()*9)+1;
+  mathQ.textContent = `${a1} × ${b1} = ?`;
+  mathA.value=""; mathA.focus();
+}
+mathA.oninput = () => {
+  if(+mathA.value === a1*b1){
+    mathBox.style.display="none";
+    start90.disabled=false;
+    start90.classList.remove("lock");
+    buzz(300); beep();
+  } else if(mathA.value.length>=2){
+    // ceza
+    lockTime += 10;
+    mathA.value="";
+    buzz(400);
+  }
+};
+
+/* --- 90 SANİYE (çıkış yok) --- */
+let t=90, intv;
+const timer=document.getElementById("timer");
+const circle=document.getElementById("circle");
+const ok=document.getElementById("ok");
+
+start90.onclick = ()=>{
+  start90.disabled=true; ok.style.display="none";
+  circle.classList.add("active"); t=90; timer.textContent=t;
+  buzz(200); beep();
+
+  intv=setInterval(()=>{
+    t--; timer.textContent=t;
+    if(t%10===0) buzz(30);
+    if(t<=0){
+      clearInterval(intv);
+      circle.classList.remove("active");
+      ok.style.display="block";
+      wins++; today++;
+      localStorage.setItem("wins",wins);
+      localStorage.setItem("today",today);
+      document.getElementById("wins").textContent=wins;
+      document.getElementById("today").textContent=today;
+      start90.disabled=false;
+    }
+  },1000);
+};
+</script>
+</body>
+</html>
